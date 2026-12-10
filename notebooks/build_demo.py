@@ -141,7 +141,7 @@ bl.defaults.lang = '{{en|ja}}'                 # {{language of printed text|画�
 bl.defaults.fig_dir = 'fig'              # {{folder for saved figures|図の保存先}}
 bl.defaults.formats = ('png',)           # {{keep this demo light: PNG only|このデモでは PNG だけ保存する}}
 
-DATA = Path('..') / 'examples' / 'data'  # {{example data of the repository|リポジトリの例のデータ}}
+IMAGE = bl.example_image()   # {{measured image bundled with the package|パッケージに同梱した実測の画像}}
 print(bl.defaults)
 """)
 
@@ -564,7 +564,7 @@ plt.show()
 md(r"""
 ## 8. Measured images
 
-The example `examples/data/Ce5Si3_001.tif` is a back-reflection Laue image of a Ce5Si3 single crystal, read at
+The bundled example `bl.example_image()` is a back-reflection Laue image of a Ce5Si3 single crystal, read at
 120 × 80 mm / 200 μm and plane-converted by the reader software (1200 × 400 pixels, 16 bit). The (001) plane
 faced the source with [100] roughly up.
 
@@ -581,7 +581,7 @@ img = bl.load_image(path, pixel=0.2, center=None, flip_h=False, dark_spots=True)
 """, r"""
 ## 8. 実測の画像
 
-例の `examples/data/Ce5Si3_001.tif` は，Ce5Si3 の単結晶の背面反射ラウエ像で，120 × 80 mm / 200 μm で読み取り，
+同梱の例 `bl.example_image()` は，Ce5Si3 の単結晶の背面反射ラウエ像で，120 × 80 mm / 200 μm で読み取り，
 読み取りソフトで平面展開したもの (1200 × 400 ピクセル，16 bit)．(001) を線源に向け，[100] をほぼ上にして撮った．
 
 ### 8.1 読む：`bl.load_image`
@@ -596,7 +596,7 @@ img = bl.load_image(path, pixel=0.2, center=None, flip_h=False, dark_spots=True)
 - `img.spots` は画像から拾った斑点 (`img.find_spots(nsigma=4, ...)` で調整できる)．
 """)
 code(r"""
-img = bl.load_image(DATA / 'Ce5Si3_001.tif', pixel=0.2)
+img = bl.load_image(IMAGE, pixel=0.2)
 print(img.describe())
 print(len(img.spots), '{{spots found|個の斑点を拾った}}')
 img.spots.head(5).round(2)
@@ -655,10 +655,10 @@ res = bl.show_overlay(image, crystal, orientation, fit=True, name=None, search=1
 - `fit=False` なら，指定した向きのまま重ねる．
 """)
 code(r"""
-res = bl.show_overlay(DATA / 'Ce5Si3_001.tif', cr, ori, fit=True, name='Ce5Si3_001_overlay')
+res = bl.show_overlay(IMAGE, cr, ori, fit=True, name='Ce5Si3_001_overlay')
 """)
 code(r"""
-res = bl.show_overlay(DATA / 'Ce5Si3_001.tif', cr, ori, fit=False)   # {{not fitted: the nominal orientation is off by about 2 degrees|合わせない場合．指定した向きは約 2 度ずれている}}
+res = bl.show_overlay(IMAGE, cr, ori, fit=False)   # {{not fitted: the nominal orientation is off by about 2 degrees|合わせない場合．指定した向きは約 2 度ずれている}}
 """)
 md(r"""
 **Notes on this example**

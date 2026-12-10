@@ -43,17 +43,17 @@ ori = bl.Orientation(("hkl", (0, 0, 1)), ("uvw", (1, 0, 0)))          # (001) fa
 
 res = bl.show(cr, ori)                                                # pattern
 res = bl.show_both(cr, ori, name="Ce5Si3_001")                        # geometry + pattern, saved as fig/Ce5Si3_001.pdf/.png
-res = bl.show_overlay("examples/data/Ce5Si3_001.tif", cr, ori)        # overlay on a measured image, orientation fitted
+res = bl.show_overlay(bl.example_image(), cr, ori)                    # overlay on a measured image, orientation fitted
 res.top(20)                                                           # table of the strongest spots
 ```
 
 Your own crystal is entered with a space group and the atoms of the asymmetric unit, or read from a CIF:
 
 ```python
-cr = bl.Crystal.from_spacegroup(
+hematite = bl.Crystal.from_spacegroup(
     "Fe2O3", 167, (5.038, 5.038, 13.772, 90, 90, 120),                # name, space group (number or symbol), a b c α β γ
     [("Fe", 0.0, 0.0, 0.3553), ("O", 0.3059, 0.0, 0.25)])             # (element, x, y, z[, occupancy, B])
-cr = bl.Crystal.from_cif("structure.cif")
+mine = bl.Crystal.from_cif("structure.cif")                           # needs pymatgen
 ```
 
 The notebooks in `notebooks/` walk through every function (`demo_en.ipynb` in English, `demo_ja.ipynb` in Japanese).
@@ -89,7 +89,7 @@ conversion (for IPX-Ray3: "240 Converted", 240 × 80 mm at 0.2 mm per pixel); th
 onto a flat plate. Images of the unrolled cylinder are not supported yet.
 
 ```python
-img = bl.load_image("examples/data/Ce5Si3_001.tif", pixel=0.2)
+img = bl.load_image(bl.example_image(), pixel=0.2)
 fit = bl.fit_orientation(img, cr, ori)        # refines rx, ry, rz, the distance and the beam centre
 print(fit.describe())                         # number of matched spots, deviation, orientation
 bl.overlay(img, fit)

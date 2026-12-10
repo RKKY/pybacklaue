@@ -26,12 +26,28 @@ from .simulate import LaueResult, simulate
 from .source import Source
 from .view import describe_orientation, plot_cell, plot_setup, show_orientation
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
+
+
+def example_image(name="Ce5Si3_001.tif"):
+    """Path of a measured image bundled with the package (a pathlib.Path).
+
+    'Ce5Si3_001.tif': back-reflection Laue image of a Ce5Si3 single crystal, (001) toward the source,
+    W tube at 25 kV, IPX-LC image plate read as a 240 x 80 mm plane-converted image (0.2 mm per pixel).
+
+    パッケージに同梱した実測の画像のパス (pathlib.Path) を返す．
+    'Ce5Si3_001.tif': Ce5Si3 の単結晶の背面反射ラウエ像．(001) が線源側，W 管球 25 kV，
+    IPX-LC のイメージングプレートを 240 x 80 mm の平面展開 (0.2 mm / ピクセル) で読んだもの．
+    """
+    p = Path(__file__).parent / "data" / name
+    if not p.exists():
+        raise FileNotFoundError(f"no such example image: {name}")
+    return p
 
 __all__ = ["Atom", "Crystal", "CylinderDetector", "FlatDetector", "Orientation", "Source", "LaueResult",
            "simulate", "plot_cell", "plot_setup", "show_orientation", "describe_orientation", "plot_pattern", "render_image", "show_image", "presets", "interactive",
            "MeasuredImage", "FitResult", "load_image", "overlay", "fit_orientation",
-           "Defaults", "defaults", "show", "show_both", "show_overlay", "Path"]
+           "Defaults", "defaults", "show", "show_both", "show_overlay", "Path", "example_image"]
 
 
 def interactive(crystal, orientation=None, source=None, detector=None, **plot_kw):

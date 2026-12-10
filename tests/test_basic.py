@@ -291,10 +291,10 @@ def test_language_switch():
 
 def test_example_image():
     """The bundled measured image is read and fitted: most spots match, far above the chance level."""
-    from pathlib import Path
-    p = Path(__file__).parent.parent / "examples" / "data" / "Ce5Si3_001.tif"
-    if not p.exists():
-        pytest.skip("example image not available")
+    p = bl.example_image()
+    assert p.exists()
+    with pytest.raises(FileNotFoundError):
+        bl.example_image("no_such_file.tif")
     img = bl.load_image(p)
     assert img.shape_px == (1200, 400) and img.size_mm == (240.0, 80.0)
     fit = bl.fit_orientation(img, bl.presets.Ce5Si3(), bl.Orientation(("hkl", (0, 0, 1)), ("uvw", (1, 0, 0))))

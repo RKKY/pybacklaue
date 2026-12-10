@@ -40,17 +40,17 @@ ori = bl.Orientation(("hkl", (0, 0, 1)), ("uvw", (1, 0, 0)))          # (001) �
 
 res = bl.show(cr, ori)                                                # パターン
 res = bl.show_both(cr, ori, name="Ce5Si3_001")                        # 配置の図 + パターン．fig/Ce5Si3_001.pdf と .png に保存
-res = bl.show_overlay("examples/data/Ce5Si3_001.tif", cr, ori)        # 実測に重ねる．向きは自動で合わせる
+res = bl.show_overlay(bl.example_image(), cr, ori)                    # 実測に重ねる．向きは自動で合わせる
 res.top(20)                                                           # 強い斑点の表
 ```
 
 自分の結晶は，空間群と非対称単位の原子で入れるか，CIF から読みます．
 
 ```python
-cr = bl.Crystal.from_spacegroup(
+hematite = bl.Crystal.from_spacegroup(
     "Fe2O3", 167, (5.038, 5.038, 13.772, 90, 90, 120),                # 名前，空間群 (番号か記号)，a b c α β γ
     [("Fe", 0.0, 0.0, 0.3553), ("O", 0.3059, 0.0, 0.25)])             # (元素, x, y, z[, 占有率, B])
-cr = bl.Crystal.from_cif("structure.cif")
+mine = bl.Crystal.from_cif("structure.cif")                           # pymatgen が必要
 ```
 
 `notebooks/` のノートブックで，すべての関数を順に試せます(`demo_ja.ipynb` が日本語，`demo_en.ipynb` が英語)．
@@ -81,7 +81,7 @@ bl.defaults.reset()
 `bl.load_image` は TIFF(8，16，32 bit)，PNG，JPEG，BMP を読みます．大きさ(mm)は「ピクセル数 × 1 ピクセルの大きさ」で決まるので，入れるのは 1 ピクセルの大きさだけです．対象は，読み取りソフトが平面展開して書き出した画像(IPX-Ray3 なら「240 Converted」，240 × 80 mm，1 ピクセル 0.2 mm)で，平板への投影として扱います．円筒のまま(展開前)の画像には，まだ対応していません．
 
 ```python
-img = bl.load_image("examples/data/Ce5Si3_001.tif", pixel=0.2)
+img = bl.load_image(bl.example_image(), pixel=0.2)
 fit = bl.fit_orientation(img, cr, ori)        # rx, ry, rz，距離，ビーム中心を合わせる
 print(fit.describe())                         # 一致した斑点の数，ずれ，向き
 bl.overlay(img, fit)
