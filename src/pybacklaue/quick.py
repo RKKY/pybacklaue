@@ -11,6 +11,7 @@ Priority of values: argument of the call > pybacklaue.defaults > built-in standa
 """
 from __future__ import annotations
 
+import copy
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 
@@ -83,8 +84,13 @@ class Defaults:
                                     f"defaults に {k} は無い．使える名前: {names}"))
         if k == "fig_dir":
             v = Path(v).expanduser()  # "~/..." is read as the home folder
+        if k == "formats" and isinstance(v, str):
+            v = (v,)
         if k == "lang":
-            set_lang(v)
+            if v not in ("en", "ja"):
+                raise ValueError('lang must be "en" or "ja" / lang は "en" か "ja"')
+            if self is globals().get("defaults"):  # only the module-level defaults switches the language
+                set_lang(v)
         object.__setattr__(self, k, v)
 
     def reset(self):
@@ -102,7 +108,11 @@ defaults = Defaults()
 
 def _pick(value, name):
     """The value from defaults when the argument is None. / 引数が None なら defaults の値．"""
-    return getattr(defaults, name) if value is None else value
+    if value is not None:
+        return value
+    value = getattr(defaults, name)
+    # a copy, so that a later change of defaults.source / defaults.detector does not alter earlier results
+    return copy.copy(value) if name in ("source", "detector") else value
 
 
 def _save(fig, name):
@@ -221,7 +231,7 @@ def show_both(crystal, orientation=None, source=None, detector=None, name=None, 
 
 
 def show_overlay(image, crystal, orientation=None, fit=True, name=None, source=None, pixel=None, distance=None,
-                 center=None, flip_h=False, ratio=(1, 2.6), beam_from=None, elev=None, azim=None, cell_alpha=None,
+                 center=None, flip_h=None, ratio=(1, 2.6), beam_from=None, elev=None, azim=None, cell_alpha=None,
                  cell_size=None, zoom=None, search=10.0, rz_search=None, display=True, fit_kw=None, **kw):
     """Overlay the simulation on a measured image: geometry on the left, measured + simulated on the right.
     Returns the result (LaueResult).
@@ -231,6 +241,9 @@ def show_overlay(image, crystal, orientation=None, fit=True, name=None, source=N
         the fitted orientation. The fit is in res.fit.
     fit=False: overlay with the given orientation as it is (res.fit is None).
     pixel, distance, source: from defaults when omitted. center: beam centre (px, py); found automatically when omitted.
+    flip_h: read the image mirrored left-right. A mirrored image fits equally well with the signs of ry and rz
+        reversed, so the number of matches cannot tell which is right. When res.fit.warnings is not empty the
+        fit should not be trusted; the warnings are printed below the figure.
     search, rz_search: range searched by the fit (deg). fit_kw: dict of further arguments for fit_orientation.
     Other arguments (min_rel, n_labels, show_found, clip, title, ...) go to overlay.
     res.image is the measured image (MeasuredImage); the figure is in res.fig, res.axes['setup'], res.axes['pattern'].
@@ -240,6 +253,8 @@ def show_overlay(image, crystal, orientation=None, fit=True, name=None, source=N
     fit=True: 向き・距離・ビーム中心を自動で合わせ，左の図も合わせた向きで描く．結果は res.fit に入る．
     fit=False: 指定した向きのまま重ねる (res.fit は None)．
     pixel, distance, source: 省くと defaults．center: ビーム中心 (px, py)．省くと自動．
+    flip_h: 画像を左右反転して読む．反転した画像は ry と rz の符号が逆の解で同じだけ合うので，一致数では見分けられない．
+    res.fit.warnings が空でないときは，合わせた結果を信用しない (警告は図の下に表示される)．
     search, rz_search: 自動合わせで探す範囲 (度)．fit_kw: fit_orientation に渡すその他の引数の辞書．
     残りの引数 (min_rel, n_labels, show_found, clip, title など) は overlay に渡す．
     res.image に実測 (MeasuredImage)，res.fig，res.axes['setup']，res.axes['pattern'] に図が入る．
@@ -249,9 +264,12 @@ def show_overlay(image, crystal, orientation=None, fit=True, name=None, source=N
     kw.setdefault("min_rel", defaults.overlay_min_rel)
     kw.setdefault("n_labels", defaults.n_labels)
     if isinstance(image, MeasuredImage):
+        if pixel is not None or center is not None or flip_h is not None:
+            raise ValueError(tr("pixel, center and flip_h are for an image path; an image read with load_image already has them",
+                                "pixel, center, flip_h は画像のパスを渡すときの引数．load_image で読んだ画像には設定済み"))
         img = image
     else:
-        img = load_image(image, pixel=_pick(pixel, "pixel"), center=center, flip_h=flip_h)
+        img = load_image(image, pixel=_pick(pixel, "pixel"), center=center, flip_h=bool(flip_h))
     if fit:
         f = fit_orientation(img, crystal, orientation, source, distance=distance, search=search, rz_search=rz_search,
                             **(fit_kw or {}))
@@ -278,4 +296,7 @@ def show_overlay(image, crystal, orientation=None, fit=True, name=None, source=N
             print(f.describe())
         print()
         print(describe_orientation(crystal, ori))
+    elif f is not None:  # warnings are shown even when verbose is off
+        for w in f.warnings:
+            print(tr(f"WARNING: {w}", f"警告: {w}"))
     return res

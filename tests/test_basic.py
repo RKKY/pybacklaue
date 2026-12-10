@@ -299,3 +299,111 @@ def test_example_image():
     assert img.shape_px == (1200, 400) and img.size_mm == (240.0, 80.0)
     fit = bl.fit_orientation(img, bl.presets.Ce5Si3(), bl.Orientation(("hkl", (0, 0, 1)), ("uvw", (1, 0, 0))))
     assert fit.n_match >= 45 and fit.n_match > 8 * fit.baseline and fit.rms < 0.5
+
+
+def test_spacegroup_symbols():
+    """Symbols are matched without spaces and underscores; a symbol of a non-standard setting keeps that setting."""
+    from pybacklaue.crystal import _sg_type, hall_number_for
+    assert hall_number_for("P21/c") == hall_number_for("P2_1/c") == hall_number_for(14)
+    assert hall_number_for("P63/mmc") == hall_number_for("P 6_3/m m c") == hall_number_for(194)
+    assert hall_number_for("Fd-3m") == hall_number_for(227) and _sg_type(hall_number_for(227))[1] == "2"
+    assert _sg_type(hall_number_for("R-3c"))[1] == "H"
+    assert hall_number_for("Pnma") == hall_number_for(62)
+    assert hall_number_for("Pbnm") != hall_number_for(62) and _sg_type(hall_number_for("Pbnm"))[2] == "Pbnm"
+    with pytest.raises(ValueError):
+        hall_number_for("Xyz")
+    with pytest.raises(ValueError):
+        hall_number_for(231)
+
+
+def test_special_position_with_few_decimals():
+    """(0.333, 0.667, 1/4) in P6_3/mmc is the 2c site: 2 atoms, not 6, and the exact position is restored."""
+    for x, y in [(1 / 3, 2 / 3), (0.3333, 0.6667), (0.333, 0.667), (0.33, 0.67)]:
+        cr = bl.Crystal.from_spacegroup("Mg", 194, (3.21, 3.21, 5.21, 90, 90, 120), [("Mg", x, y, 0.25)])
+        assert len(cr.atoms) == 2
+        assert cr.density == pytest.approx(1.737, abs=2e-3)
+        assert np.allclose(sorted(a.xyz[0] for a in cr.atoms), [1 / 3, 2 / 3], atol=1e-9)
+
+
+def test_bad_input_and_empty_result():
+    cr = bl.presets.NaCl()
+    for bad in (lambda: bl.Source(kV=0), lambda: bl.Source(kV=-5),
+                lambda: bl.simulate(cr, bl.Orientation(("hkl", (0, 0, 0)), ("uvw", (1, 0, 0)))),
+                lambda: bl.Crystal("x", (4, 4, 4, 60, 60, 150), [bl.Atom("Fe", (0, 0, 0))]).volume,
+                lambda: bl.Crystal.from_spacegroup("x", 225, (5, 5, 5, 90, 90, 90), [])):
+        with pytest.raises(ValueError):
+            bad()
+    full = bl.simulate(cr)
+    empty = bl.simulate(cr, source=bl.Source(kV=4.0))  # lam_min > lam_max: no reflection possible
+    assert len(empty.spots) == 0
+    assert list(empty.spots.columns) == list(full.spots.columns)
+    assert list(empty.reflections.columns) == list(full.reflections.columns)
+    bl.plot_pattern(empty)  # drawing an empty pattern must not fail
+    # tiny and zero occupancies must not break the absorption
+    mixed = bl.Crystal.from_spacegroup("x", 225, (5.6, 5.6, 5.6, 90, 90, 90),
+                                       [("Na", 0, 0, 0, 1e-5, 0.5), ("K", 0, 0, 0, 0.99999, 0.5),
+                                        ("Cl", 0.5, 0.5, 0.5), ("Br", 0.5, 0.5, 0.5, 0.0)])
+    assert len(bl.simulate(mixed).spots) > 100
+    # transmission gives spots (the reflection-geometry absorption is not applied)
+    assert len(bl.simulate(cr, source=bl.Source(kV=50), detector=bl.FlatDetector(back=False, width=200, height=200)).spots) > 10
+
+
+def test_characteristic_line_height():
+    """line_weight is the height of the strongest line relative to the maximum of the continuum."""
+    lam = np.linspace(0.3, 2.5, 200001)
+    cont = bl.Source().intensity(lam)
+    with_lines = bl.Source(include_lines=True).intensity(lam)
+    assert (with_lines - cont).max() / cont.max() == pytest.approx(5.0, rel=1e-3)
+
+
+def test_image_extent_matches_pixel_centres():
+    """The centre of the first and last pixel drawn by imshow is where to_mm puts them."""
+    for flip in (False, True):
+        m = bl.MeasuredImage(np.ones((400, 1200)), pixel=0.2, center=(600, 200), flip_h=flip)
+        x0, x1, y0, y1 = m.extent
+        left, top = m.to_mm(1199 if flip else 0, 0)
+        right, bottom = m.to_mm(0 if flip else 1199, 399)
+        assert (x0 + 0.1, y1 - 0.1) == pytest.approx((left, top))
+        assert (x1 - 0.1, y0 + 0.1) == pytest.approx((right, bottom))
+
+
+def test_fit_warns_on_wrong_crystal():
+    """The right crystal fits without warning; a wrong crystal still matches some spots but raises a warning."""
+    ori = bl.Orientation(("hkl", (0, 0, 1)), ("uvw", (1, 0, 0)))
+    good = bl.fit_orientation(bl.load_image(bl.example_image()), bl.presets.Ce5Si3(), ori)
+    assert good.ok and good.n_match > 0.6 * good.n_spots
+    wrong = bl.fit_orientation(bl.load_image(bl.example_image()), bl.presets.Fe(), ori)
+    assert not wrong.ok and wrong.n_match < 0.5 * wrong.n_spots
+    assert "WARNING" in wrong.describe()
+
+
+def test_defaults_do_not_leak():
+    """A second Defaults object does not switch the language; results keep their own copy of the source."""
+    from pybacklaue._lang import get_lang
+    try:
+        bl.Defaults(lang="ja")
+        assert get_lang() == "en"
+        res = bl.show(bl.presets.Fe(), display=False)
+        assert res.source is not bl.defaults.source
+        bl.defaults.formats = "png"
+        assert bl.defaults.formats == ("png",)
+        with pytest.raises(ValueError):
+            bl.defaults.lang = "fr"
+    finally:
+        bl.defaults.reset()
+
+
+def test_atoms_close_to_symmetry_elements():
+    """A general position close to an axis keeps its multiplicity and warns; a split site is not merged."""
+    import warnings
+    with pytest.warns(UserWarning):
+        near = bl.Crystal.from_spacegroup("x", 191, (8, 8, 5, 90, 90, 120), [("Fe", 0.008, 0, 0.3)])
+    assert len(near.atoms) == 12
+    with warnings.catch_warnings():
+        warnings.simplefilter("error", UserWarning)
+        split = bl.Crystal.from_spacegroup("x", 47, (5, 6, 7, 90, 90, 90), [("Fe", 0.008, 0.2, 0.3, 0.5, 0.5)])
+        for make in bl.presets.PRESETS.values():
+            make()  # the presets give no warning
+    assert len(split.atoms) == 8 and sum(a.occ for a in split.atoms) == pytest.approx(4.0)
+    from pybacklaue.crystal import _sg_type, hall_number_for
+    assert _sg_type(hall_number_for("Pnmm"))[1].startswith("2")  # non-standard axes: still origin choice 2

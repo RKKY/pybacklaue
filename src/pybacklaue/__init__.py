@@ -26,7 +26,7 @@ from .simulate import LaueResult, simulate
 from .source import Source
 from .view import describe_orientation, plot_cell, plot_setup, show_orientation
 
-__version__ = "0.4.2"
+__version__ = "0.4.3"
 
 
 def example_image(name="Ce5Si3_001.tif"):

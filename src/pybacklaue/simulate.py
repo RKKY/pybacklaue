@@ -106,6 +106,22 @@ def ipx_angles(x, y, L):
     return {"alpha": alpha, "beta": beta, "gamma": np.degrees(gamma), "delta": np.degrees(delta)}
 
 
+def _empty_frames():
+    """Empty spots and reflections tables with the same columns and dtypes as a normal result."""
+    def frame(ints, floats, strs=()):
+        cols = {c: pd.Series(dtype=int) for c in ints}
+        cols.update({c: pd.Series(dtype=float) for c in floats})
+        cols.update({c: pd.Series(dtype=str) for c in strs})
+        return pd.DataFrame(cols)
+
+    spots = frame(["h", "k", "l", "n_strong"], ["u", "v", "x_plane", "y_plane", "two_theta", "lam_long", "I",
+                                                "alpha", "beta", "gamma", "delta", "I_rel"], ["n_list"])
+    spots = spots[["h", "k", "l", "u", "v", "x_plane", "y_plane", "two_theta", "lam_long", "I", "n_list", "n_strong",
+                   "alpha", "beta", "gamma", "delta", "I_rel"]]
+    refl = frame(["h", "k", "l", "n", "ph", "pk", "pl"], ["lam", "d", "absF", "u", "v", "x_plane", "y_plane", "two_theta", "I"])
+    return spots, refl
+
+
 def _hkl_grid(crystal: Crystal, gmax: float) -> np.ndarray:
     A = crystal.A
     hmax = [int(np.floor(gmax * np.linalg.norm(A[:, i]))) for i in range(3)]
@@ -123,7 +139,8 @@ def simulate(crystal: Crystal, orientation: Orientation | None = None, source: S
 
     crystal, orientation, source, detector: Crystal, Orientation, Source, CylinderDetector or FlatDetector.
         Omitted ones take their defaults (W tube 25 kV, cylindrical plate at 40 mm).
-    absorption: include absorption in the sample (intensities jump at absorption edges)
+    absorption: include absorption in the sample (intensities jump at absorption edges). The correction is for
+        reflection from a thick crystal; it is not applied with a transmission detector (FlatDetector(back=False))
     anomalous: include anomalous dispersion f', f''
     surface_normal: outward normal of the sample surface (laboratory frame). Default: toward the source (0, 0, -1)
     dmin: lower limit of the d spacing used (Å). Default: λ_min/2 (smaller d cannot reflect)
@@ -139,6 +156,12 @@ def simulate(crystal: Crystal, orientation: Orientation | None = None, source: S
     source = source or Source()
     detector = detector or CylinderDetector()
     lam_min, lam_max = source.lam_min, source.lam_max
+    if not crystal.atoms:
+        raise ValueError(tr("the crystal has no atoms", "結晶に原子が無い"))
+    if lam_min >= lam_max:  # the tube voltage is too low to give any wavelength below lam_max
+        return LaueResult(crystal, orientation, source, detector, *_empty_frames())
+    if not getattr(detector, "back", True):
+        absorption = False  # the correction below is for reflection geometry only
     gmax = 2.0 / lam_min if dmin is None else 1.0 / dmin
 
     hkl = _hkl_grid(crystal, gmax)
@@ -157,8 +180,7 @@ def simulate(crystal: Crystal, orientation: Orientation | None = None, source: S
     hkl, G, G2, lam, kdir, u, v = hkl[hit], G[hit], G2[hit], lam[hit], kdir[hit], u[hit], v[hit]
 
     if len(hkl) == 0:
-        empty = pd.DataFrame(columns=["h", "k", "l", "u", "v", "two_theta", "lam_long", "n_list", "I", "I_rel"])
-        return LaueResult(crystal, orientation, source, detector, empty, empty)
+        return LaueResult(crystal, orientation, source, detector, *_empty_frames())
 
     two_theta = np.degrees(np.arccos(np.clip(kdir[:, 2], -1, 1)))
     sin_t = np.sqrt(G2) * lam / 2.0

@@ -606,24 +606,31 @@ md(r"""
 
 ```python
 fit = bl.fit_orientation(img, crystal, orientation, source=None, distance=40, search=10, step=1,
-                         rz_search=None, top=300, tol=1.0, fit_distance=True, fit_center=True)
+                         rz_search=None, top=300, tol=1.0, fit_distance=True, fit_center=True, null_trials=0)
 ```
 
 Starting from `orientation`, a range of ±`search` degrees is scanned, and the best candidates are refined together
 with the distance and the beam centre. `fit.describe()` reports how many measured spots have a simulated spot within
-`tol` mm, and how many would match by chance (`baseline`). The lattice constants are not refined, so the fitted
-distance absorbs their errors.
+`tol` mm. The lattice constants are not refined, so the fitted distance absorbs their errors.
+
+The search picks the best of thousands of orientations, so a wrong crystal or a wrong starting orientation still
+matches a fifth to a third of the spots. `fit.warnings` lists the reasons to doubt a fit (`fit.ok` is `False`
+when there is any), and `null_trials=3` reports the number of matches of the same fit on random positions.
 """, r"""
 ### 8.2 向きを合わせる：`bl.fit_orientation`
 
 ```python
 fit = bl.fit_orientation(img, crystal, orientation, source=None, distance=40, search=10, step=1,
-                         rz_search=None, top=300, tol=1.0, fit_distance=True, fit_center=True)
+                         rz_search=None, top=300, tol=1.0, fit_distance=True, fit_center=True, null_trials=0)
 ```
 
 `orientation` から出発して ±`search` 度の範囲を探し，よく合う候補を，距離とビーム中心も一緒に細かく詰める．
-`fit.describe()` で，実測の斑点のうち `tol` mm 以内に計算の斑点があるものの数と，偶然に一致する数 (`baseline`) が出る．
+`fit.describe()` で，実測の斑点のうち `tol` mm 以内に計算の斑点があるものの数が出る．
 格子定数は動かさないので，その誤差は合わせた距離に混じる．
+
+自動合わせは多数の向きから最良を選ぶので，結晶や出発の向きが違っていても斑点の 2〜3 割は一致する．
+`fit.warnings` に結果を疑う理由が入り (1 つでもあれば `fit.ok` が `False`)，`null_trials=3` を付けると，
+同じ合わせをでたらめな位置にかけたときの一致数が出る．
 """)
 code(r"""
 fit = bl.fit_orientation(img, cr, ori, bl.defaults.source)

@@ -11,7 +11,7 @@ import sys
 
 def check() -> int:
     ok = True
-    for m in ["numpy", "scipy", "pandas", "matplotlib", "spglib", "xraylib", "pymatgen", "ipywidgets"]:
+    for m in ["numpy", "scipy", "pandas", "matplotlib", "PIL", "spglib", "xraylib", "pymatgen", "ipywidgets"]:
         try:
             mod = importlib.import_module(m)
             print(f"  OK  {m} {getattr(mod, '__version__', '')}")
@@ -30,7 +30,7 @@ def check() -> int:
 
 def main():
     p = argparse.ArgumentParser(prog="pybacklaue")
-    p.add_argument("crystal", nargs="?", help="preset name (NaCl, Fe, Ce5Si3)")
+    p.add_argument("crystal", nargs="?", choices=["NaCl", "Fe", "Ce5Si3"], help="preset name")
     p.add_argument("--check", action="store_true")
     p.add_argument("--hkl", default="0,0,1", help="plane facing the source (h,k,l)")
     p.add_argument("--up", default="1,0,0", help="direction pointing up [u,v,w]")

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pybacklaue"
-version = "0.4.2"
+version = "0.4.3"
 description = "Simulate back-reflection Laue patterns (spot positions and intensities) and overlay them on measured images"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -18,7 +18,7 @@ classifiers = [
     "Programming Language :: Python :: 3",
     "Topic :: Scientific/Engineering :: Physics",
 ]
-dependencies = ["numpy", "pandas", "matplotlib", "spglib", "xraylib", "scipy", "pillow"]
+dependencies = ["numpy", "pandas", "matplotlib>=3.6", "spglib>=2.0", "xraylib", "scipy", "pillow"]
 
 [project.optional-dependencies]
 cif = ["pymatgen"]

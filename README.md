@@ -95,8 +95,16 @@ print(fit.describe())                         # number of matched spots, deviati
 bl.overlay(img, fit)
 ```
 
-For the bundled example image, 52 of 70 spots found in the image match within 1 mm (about 3 would match by chance).
+For the bundled example image, 52 of 70 spots found in the image match within 1 mm.
 The fit searches ±10° around the starting orientation by default (`search=`); the lattice constants are not refined.
+
+**How far to trust a fit.** The search picks the best of thousands of orientations, so some spots always match:
+the same fit applied to random positions matches about 13 of 70, and a wrong crystal or a wrong starting
+orientation matched 11 to 26 of 70 on this image. A correct fit matches most of the spots. `fit.warnings` lists
+the reasons for doubt (fewer than half of the spots match, a value at the edge of the search range, the beam
+centre moved far) and `fit.ok` is `False` when there is any; `null_trials=3` measures the chance level for your
+own image. A mirrored image (wrong `flip_h`) fits equally well with the signs of `ry` and `rz` reversed, so the
+number of matches cannot tell you whether the image is mirrored.
 
 ## Conventions
 

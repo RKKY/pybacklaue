@@ -58,6 +58,8 @@ class Source:
     def __post_init__(self):
         if self.target not in LINES:
             raise ValueError(tr(f"target must be one of {list(LINES)}", f"ターゲットは {list(LINES)} から選ぶ"))
+        if not self.kV > 0:
+            raise ValueError(tr(f"kV must be positive: {self.kV}", f"kV は正の値: {self.kV}"))
 
     @property
     def Z(self) -> int:
@@ -74,7 +76,7 @@ class Source:
         lm = self.lam_min
         cont = np.where((lam > lm) & (lam <= self.lam_max), self.Z * (lam / lm - 1.0) / lam**2, 0.0)
         if self.include_lines:
-            peak = self.Z * 0.25 / lm  # use the Kramers maximum (at λ = 2λ_min) as the yardstick
+            peak = self.Z * 0.25 / lm**2  # use the Kramers maximum (at λ = 2λ_min) as the yardstick
             for _, l0, w, Eexc in LINES[self.target]["lines"]:
                 if self.kV > Eexc:
                     cont = cont + self.line_weight * peak * w * np.exp(-0.5 * ((lam - l0) / self.line_width) ** 2)

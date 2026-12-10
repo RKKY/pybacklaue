@@ -58,7 +58,10 @@ def _order_polygon(xyz: np.ndarray, normal: np.ndarray) -> np.ndarray:
 
 
 def _fmt(kind, v) -> str:
-    s = "".join(str(int(x)) if abs(x) < 10 and float(x).is_integer() else f"{x:g}," for x in v).rstrip(",")
+    if all(abs(x) < 10 and float(x).is_integer() for x in v):
+        s = "".join(str(int(x)) for x in v)
+    else:  # an index with two digits or a fraction: separate all of them
+        s = ",".join(f"{x:g}" for x in v)
     return f"({s})" if kind == "hkl" else f"[{s}]"
 
 

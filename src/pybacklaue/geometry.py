@@ -70,8 +70,11 @@ class Orientation:
     def U(self, crystal) -> np.ndarray:
         """Rotation matrix from crystal Cartesian axes to the laboratory frame. / 結晶直交座標 → 実験室座標の回転行列．"""
         n = _vec(crystal, self.toward_source)
-        n = n / np.linalg.norm(n)
         u = _vec(crystal, self.up)
+        if not np.linalg.norm(n) > 0 or not np.linalg.norm(u) > 0:
+            raise ValueError(tr("toward_source and up must not be (0, 0, 0)", "toward_source と up に (0, 0, 0) は使えない"))
+        n = n / np.linalg.norm(n)
+        u = u / np.linalg.norm(u)
         u = u - (u @ n) * n
         if np.linalg.norm(u) < 1e-8:
             raise ValueError(tr("up is parallel to toward_source", "up が toward_source と平行"))
@@ -141,6 +144,8 @@ class CylinderDetector:
 class FlatDetector:
     """Flat detector. back=True is back reflection (source side), False is transmission. Coordinates (x, y) in mm.
     hole_radius: radius of the central hole or beam stop (mm).
+    In transmission (back=False) simulate() does not apply the absorption correction, which is written for
+    reflection from a thick crystal. / 透過 (back=False) では，simulate() は吸収の補正をかけない．
 
     平板の検出器．back=True で背面反射 (線源側)，False で透過側．座標 (x, y) mm．
     """

@@ -74,13 +74,15 @@ class MeasuredImage:
     @property
     def extent(self):
         """Extent for imshow (left, right, bottom, top) in mm; the origin is the beam centre.
-        imshow に渡す範囲 (左, 右, 下, 上) mm．ビームの中心が原点．"""
+        Pixel (px, py) has its centre at to_mm(px, py), so the edges lie half a pixel outside.
+        imshow に渡す範囲 (左, 右, 下, 上) mm．ビームの中心が原点．
+        ピクセル (px, py) の中心が to_mm(px, py) に来るように，端は半ピクセル外側に取る．"""
         nx, ny = self.shape_px
         cx, cy = self.center
-        x0, x1 = -cx * self.pixel, (nx - cx) * self.pixel
+        x0, x1 = -(cx + 0.5) * self.pixel, (nx - 0.5 - cx) * self.pixel
         if self.flip_h:
             x0, x1 = -x1, -x0
-        return x0, x1, -(ny - cy) * self.pixel, cy * self.pixel
+        return x0, x1, -(ny - 0.5 - cy) * self.pixel, (cy + 0.5) * self.pixel
 
     def detector(self, distance: float = 40.0) -> FlatDetector:
         """Flat detector of the same size as this image (assuming the beam is at the centre).
@@ -179,8 +181,13 @@ def load_image(path, pixel: float = 0.2, center: tuple | None = None, flip_h: bo
     from PIL import Image
 
     path = Path(path).expanduser()  # "~/..." is read as the home folder
-    data = np.array(Image.open(path))
-    if data.ndim == 3:  # colour → brightness
+    im = Image.open(path)
+    if im.mode in ("P", "PA"):  # palette → colours
+        im = im.convert("RGB")
+    elif im.mode in ("LA", "La"):  # grey + alpha → grey
+        im = im.getchannel(0)
+    data = np.array(im)
+    if data.ndim == 3:  # colour → brightness (an alpha channel is ignored)
         data = data[..., :3].mean(axis=2)
     return MeasuredImage(data, pixel=pixel, center=center, flip_h=flip_h, dark_spots=dark_spots, path=str(path))
 
@@ -268,7 +275,15 @@ class FitResult:
     n_match: number of measured spots matched within tol / tol 以内で一致した実測の斑点の数
     n_spots: number of measured spots / 実測の斑点の数
     rms: rms deviation of the matched spots (mm) / 一致した斑点のずれの rms
-    baseline: mean number of matches for random positions (chance level) / でたらめな位置での一致数の平均
+    baseline: mean number of matches of random positions with the fitted pattern held fixed. This is NOT the
+        chance level of the whole fit: the search picks the best of thousands of orientations, and for a wrong
+        crystal or a wrong starting orientation it still reaches roughly a fifth to a third of the spots.
+        / 合わせた向きを固定したとき，でたらめな位置が一致する数の平均．自動合わせ全体の偶然の水準ではない
+        (探索は多数の向きから最良を選ぶので，誤った結晶や出発点でも斑点の 2〜3 割は一致する)．
+    null_match: mean n_match when the same fit is run on random positions (only with null_trials > 0); this is
+        the chance level of the whole fit / 同じ自動合わせをでたらめな位置にかけたときの一致数 (null_trials > 0 のとき)
+    warnings: list of reasons to doubt the fit (empty when none); ok is True when it is empty
+        / 結果を疑う理由のリスト．空なら ok が True
     tol: matching distance (mm) / 一致とみなす距離
     result: simulation with the fitted conditions / 合わせた条件での計算
     residuals: distance from each measured spot to the nearest simulated spot (mm) / 実測の斑点ごとの最近接距離
@@ -284,16 +299,27 @@ class FitResult:
     tol: float
     result: LaueResult = field(repr=False)
     residuals: np.ndarray = field(repr=False, default=None)
+    null_match: float | None = None
+    warnings: list = field(default_factory=list)
+
+    @property
+    def ok(self) -> bool:
+        """True when the fit raised no warning. / 警告が無ければ True．"""
+        return not self.warnings
 
     def describe(self) -> str:
         """Text summary of the fit. / 合わせた結果の要約．"""
         o = self.orientation
         cx, cy = self.center
+        null = "" if self.null_match is None else tr(
+            f"\nchance level of the whole fit (same fit on random positions): {self.null_match:.1f} matches",
+            f"\n自動合わせ全体の偶然の水準 (同じ合わせをでたらめな位置にかけた場合): {self.null_match:.1f} 個")
+        warn = "".join(tr(f"\nWARNING: {w}", f"\n警告: {w}") for w in self.warnings)
         return "\n".join([
             tr(f"match: {self.n_match} of {self.n_spots} measured spots within {self.tol:g} mm "
-               f"(random positions would give {self.baseline:.1f} on average)",
+               f"(random positions against this fixed pattern: {self.baseline:.1f} on average)",
                f"一致: 実測の斑点 {self.n_spots} 個のうち {self.n_match} 個が {self.tol:g} mm 以内 "
-               f"(でたらめな位置なら平均 {self.baseline:.1f} 個)"),
+               f"(この向きに固定して，でたらめな位置なら平均 {self.baseline:.1f} 個)") + null + warn,
             tr(f"deviation (rms of the matched spots): {self.rms:.2f} mm", f"ずれ (一致した分の rms): {self.rms:.2f} mm"),
             tr(f"orientation: toward source {o.toward_source}, up {o.up}, rx={o.rx:.2f} ry={o.ry:.2f} rz={o.rz:.2f}°",
                f"向き: 線源向き {o.toward_source}，上 {o.up}，rx={o.rx:.2f} ry={o.ry:.2f} rz={o.rz:.2f}°"),
@@ -305,7 +331,7 @@ class FitResult:
 def fit_orientation(img: MeasuredImage, crystal, orientation: Orientation | None = None, source: Source | None = None,
                     distance: float = 40.0, search: float = 10.0, step: float = 1.0, rz_search: float | None = None,
                     top: int = 300, tol: float = 1.0, fit_distance: bool = True, fit_center: bool = True,
-                    n_starts: int = 6, seed: int = 0) -> FitResult:
+                    n_starts: int = 6, seed: int = 0, null_trials: int = 0) -> FitResult:
     """Fit rx, ry, rz of the orientation (and the distance and the beam centre) to the measured spots.
 
     orientation: starting orientation (e.g. (001) toward the source, [100] up). A range of ±search degrees is
@@ -318,6 +344,14 @@ def fit_orientation(img: MeasuredImage, crystal, orientation: Orientation | None
     distance absorbs errors of the lattice constants).
     Note: img.center is updated to the fitted centre.
 
+    How far to trust the result: a correct fit matches most of the spots (52 of 70 for the bundled example).
+    A wrong crystal, a wrong starting orientation or a wrong beam centre still matches roughly a fifth to a
+    third, because the search picks the best of thousands of orientations. FitResult.warnings lists the
+    reasons for doubt (fewer than half matched, a value at the edge of the search range, the centre moved far).
+    null_trials > 0 runs the same fit that many times on random positions and reports the mean number of
+    matches as FitResult.null_match (each trial takes as long as the fit).
+    A mirrored image (wrong flip_h) fits equally well, with the signs of ry and rz reversed.
+
     実測の斑点に合うように，向きの rx, ry, rz (と距離，ビーム中心) を合わせる．
 
     orientation: 出発点の向き (例: (001) を線源，[100] を上)．ここから ±search 度の範囲を step 度きざみで探し，
@@ -326,6 +360,12 @@ def fit_orientation(img: MeasuredImage, crystal, orientation: Orientation | None
     n_starts: 粗い探索の上位いくつから詰め直すか (その中で最もよく合ったものを採る)．
     tol: 一致とみなす距離 (mm)．fit_distance, fit_center: 距離とビーム中心も動かすか．
     格子定数は動かさない (距離と格子定数の比は補い合うので，距離の値には格子定数の誤差が混じる)．
+
+    結果をどこまで信じるか: 正しく合えば斑点の大半が一致する (同梱の例で 70 個中 52 個)．結晶，出発の向き，
+    ビーム中心のどれかが違っていても，多数の向きから最良を選ぶので斑点の 2〜3 割は一致する．
+    FitResult.warnings に疑う理由 (一致が半分未満，探索範囲の端，中心が大きく動いた) が入る．
+    null_trials > 0 にすると，同じ合わせをでたらめな位置にその回数かけ，一致数の平均を FitResult.null_match に入れる．
+    左右が反転した画像 (flip_h の誤り) は，ry と rz の符号が逆の解で同じだけ合うので，一致数では見分けられない．
     """
     from scipy.optimize import minimize
     from scipy.spatial import cKDTree
@@ -343,6 +383,8 @@ def fit_orientation(img: MeasuredImage, crystal, orientation: Orientation | None
     # frame); positions after rotation are computed from the normals
     ref = simulate(crystal, o0, source, FlatDetector(distance=distance, width=1e4, height=1e4), rel_cut=1e-3)
     s = ref.spots
+    if len(s) == 0:
+        raise ValueError(tr("the simulation gives no spots for this crystal and source", "この結晶と線源では計算の斑点が 0 個"))
     d = np.c_[s["x_plane"], s["y_plane"], -distance * np.ones(len(s))]
     d /= np.linalg.norm(d, axis=1)[:, None]
     n = d - np.array([0, 0, 1.0])
@@ -413,7 +455,33 @@ def fit_orientation(img: MeasuredImage, crystal, orientation: Orientation | None
     ofit = replace(o0, rx=float(rx), ry=float(ry), rz=float(rz))
     img2 = replace(img, center=(float(cx), float(cy)), _spots=None)
     res = simulate(crystal, ofit, source, _wide_detector(img2, float(D)))
+    # reasons to doubt the result
+    warn = []
+    n_match = int(m.sum())
+    if n_match < 0.5 * len(px):
+        warn.append(tr(f"only {n_match} of {len(px)} spots match; a wrong crystal, starting orientation or beam centre "
+                       "typically still matches a fifth to a third of the spots",
+                       f"一致は {len(px)} 個中 {n_match} 個だけ．結晶，出発の向き，ビーム中心が違っていても 2〜3 割は一致する"))
+    for nm, val, v0, rng_ in (("rx", rx, o0.rx, search), ("ry", ry, o0.ry, search), ("rz", rz, o0.rz, rz_search)):
+        if rng_ > 0 and abs(val - v0) > rng_ - 0.5 * step:
+            warn.append(tr(f"{nm} = {val:.2f} is at the edge of the search range ({v0:g} ± {rng_:g}); widen search or change the start",
+                           f"{nm} = {val:.2f} が探索範囲 ({v0:g} ± {rng_:g}) の端にある．search を広げるか出発の向きを変える"))
+    moved = float(np.hypot(cx - cx0, cy - cy0) * img.pixel)
+    if moved > 3.0:
+        warn.append(tr(f"the beam centre moved {moved:.1f} mm from its starting value; check it and give center=(px, py)",
+                       f"ビーム中心が出発の値から {moved:.1f} mm 動いた．中心を確かめて center=(px, py) で与える"))
+    null = None
+    if null_trials > 0:  # the same fit on random positions: the chance level of the whole procedure
+        nx_, ny_ = img.shape_px
+        got = []
+        for i in range(null_trials):
+            fake = replace(img, center=(cx0, cy0))
+            fake._spots = pd.DataFrame({"px": rng.uniform(0, nx_, len(px)), "py": rng.uniform(0, ny_, len(px))})
+            got.append(fit_orientation(fake, crystal, o0, source, distance, search, step, rz_search, top, tol,
+                                       fit_distance, fit_center, n_starts, seed + 1 + i, 0).n_match)
+        null = float(np.mean(got))
     img.center = (float(cx), float(cy))  # update the image centre so that overlay draws with the fitted centre
     img._spots = None
-    return FitResult(ofit, float(D), (float(cx), float(cy)), int(m.sum()), len(px),
-                     float(np.sqrt((dist[m] ** 2).mean())) if m.any() else float("nan"), float(base), tol, res, dist)
+    return FitResult(ofit, float(D), (float(cx), float(cy)), n_match, len(px),
+                     float(np.sqrt((dist[m] ** 2).mean())) if m.any() else float("nan"), float(base), tol, res, dist,
+                     null, warn)
