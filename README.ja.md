@@ -13,17 +13,20 @@
 ## 入れ方
 
 ```bash
-pip install git+https://github.com/RKKY/pybacklaue
+pip install pybacklaue
 ```
 
-PyPI への登録(`pip install pybacklaue`)は準備中です．
-CIF を読むなら `pymatgen`，スライダーを使うなら `ipywidgets` を追加で入れます．
+追加の機能：CIF を読むなら `pip install "pybacklaue[cif]"`(pymatgen)，スライダーを使うなら `"pybacklaue[jupyter]"`(ipywidgets)．
+
 conda の環境では，依存パッケージを先に conda で入れ，pybacklaue だけを依存なしで入れます．
+pip が conda の管理するパッケージを入れ替えないようにするためです．
 
 ```bash
 conda install -c conda-forge numpy scipy pandas matplotlib pillow spglib xraylib
-pip install --no-deps git+https://github.com/RKKY/pybacklaue
+pip install --no-deps pybacklaue
 ```
+
+開発版：`pip install git+https://github.com/RKKY/pybacklaue`
 
 `python -m pybacklaue --check` で，入ったかどうかを確かめられます．
 

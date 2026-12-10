@@ -16,17 +16,20 @@ with the simulated spots (circles) on top. One line of code: `bl.show_overlay(im
 ## Install
 
 ```bash
-pip install git+https://github.com/RKKY/pybacklaue
+pip install pybacklaue
 ```
 
-A release on PyPI (`pip install pybacklaue`) is in preparation.
-Optional extras: add `pymatgen` to read CIF files and `ipywidgets` for sliders.
-In a conda environment, install the dependencies with conda first and then pybacklaue without them:
+Optional extras: `pip install "pybacklaue[cif]"` to read CIF files (pymatgen), `"pybacklaue[jupyter]"` for sliders (ipywidgets).
+
+In a conda environment, install the dependencies with conda first and then pybacklaue without them,
+so that pip does not replace packages managed by conda:
 
 ```bash
 conda install -c conda-forge numpy scipy pandas matplotlib pillow spglib xraylib
-pip install --no-deps git+https://github.com/RKKY/pybacklaue
+pip install --no-deps pybacklaue
 ```
+
+The development version: `pip install git+https://github.com/RKKY/pybacklaue`
 
 Check the installation with `python -m pybacklaue --check`.
 
