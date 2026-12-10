@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pybacklaue"
+version = "0.4.0"
+description = "Simulate back-reflection Laue patterns (spot positions and intensities) and overlay them on measured images"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Riki Kobayashi" }]
+keywords = ["Laue", "X-ray diffraction", "crystal orientation", "back-reflection", "single crystal"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Physics",
+]
+dependencies = ["numpy", "pandas", "matplotlib", "spglib", "xraylib", "scipy", "pillow"]
+
+[project.optional-dependencies]
+cif = ["pymatgen"]
+jupyter = ["ipywidgets"]
+test = ["pytest"]
+
+[project.urls]
+Homepage = "https://github.com/RKKY/pybacklaue"
+Issues = "https://github.com/RKKY/pybacklaue/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
