@@ -1,6 +1,6 @@
 # pybacklaue
 
-[English README](README.md)
+[English README](https://github.com/RKKY/pybacklaue/blob/main/README.md)
 
 **pybacklaue** は，背面反射ラウエのパターン(斑点の位置と濃淡)を計算し，実測の画像に重ねて単結晶の向きを求める Python パッケージです．
 
@@ -53,7 +53,7 @@ hematite = bl.Crystal.from_spacegroup(
 mine = bl.Crystal.from_cif("structure.cif")                           # pymatgen が必要
 ```
 
-`notebooks/` のノートブックで，すべての関数を順に試せます(`demo_ja.ipynb` が日本語，`demo_en.ipynb` が英語)．
+ノートブックで，すべての関数を順に試せます．[demo_ja.ipynb](https://github.com/RKKY/pybacklaue/blob/main/notebooks/demo_ja.ipynb) が日本語，[demo_en.ipynb](https://github.com/RKKY/pybacklaue/blob/main/notebooks/demo_en.ipynb) が英語です．
 
 ## 2 層の作り
 

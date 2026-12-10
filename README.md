@@ -1,6 +1,6 @@
 # pybacklaue
 
-[日本語の説明はこちら (README.ja.md)](README.ja.md)
+[日本語の説明はこちら (README.ja.md)](https://github.com/RKKY/pybacklaue/blob/main/README.ja.md)
 
 **pybacklaue** simulates back-reflection Laue patterns — the positions *and* the intensities of the spots — and
 overlays them on measured images to find the orientation of a single crystal.
@@ -56,7 +56,7 @@ hematite = bl.Crystal.from_spacegroup(
 mine = bl.Crystal.from_cif("structure.cif")                           # needs pymatgen
 ```
 
-The notebooks in `notebooks/` walk through every function (`demo_en.ipynb` in English, `demo_ja.ipynb` in Japanese).
+The notebooks walk through every function: [demo_en.ipynb](https://github.com/RKKY/pybacklaue/blob/main/notebooks/demo_en.ipynb) in English, [demo_ja.ipynb](https://github.com/RKKY/pybacklaue/blob/main/notebooks/demo_ja.ipynb) in Japanese.
 
 ## Two layers
 
